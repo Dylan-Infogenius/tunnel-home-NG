@@ -1,8 +1,8 @@
 ---
 name: Home-NG Tunneling
-version: 0.0.27
+version: 0.0.28
 slug: home-ng_tunneling
-description: Create tunnel
+description: Accès distant à Home Assistant via Home-NG, sans ouvrir de port
 url: https://github.com/Dylan-Infogenius/tunnel-home-NG/tree/main/homeng_tunnel
 arch:
   - armhf
@@ -12,20 +12,16 @@ arch:
   - i386
 startup: application
 boot: auto
-ingress: true
-homeassistant_api: true
-host_network: true
-hassio_api: true
-hassio_role: manager
-stdin: true
 init: false
-hassio_api: true
+# Le tunnel doit vivre sur l'hôte pour que le reverse proxy Home-NG joigne Home Assistant
+host_network: true
 privileged:
   - NET_ADMIN
-devices:
-  - /dev/net/tun
 options:
-  api_key: "" 
-
+  api_key: ""
+  check_interval: 30
+  handshake_timeout: 300
 schema:
-  api_key: str
+  api_key: password
+  check_interval: int(10,3600)?
+  handshake_timeout: int(60,3600)?

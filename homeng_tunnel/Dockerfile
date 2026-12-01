@@ -1,9 +1,8 @@
-FROM alpine:3.18
+FROM alpine:3.20
 
-# Installer WireGuard et dépendances
-RUN apk add --no-cache wireguard-tools bash jq curl
+# WireGuard (wg, wg-quick), iproute2 (ip link / route complets), jq, curl
+RUN apk add --no-cache bash curl iproute2 jq wireguard-tools
 
-# Copier le script de démarrage
 COPY run.sh /run.sh
 COPY scripts/install.sh /install.sh
 RUN chmod +x /run.sh /install.sh
