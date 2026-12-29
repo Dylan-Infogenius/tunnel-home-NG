@@ -1,34 +1,36 @@
-# Home Assistant Add-on: Home-NG Tunneling
+# Home Assistant App: Home-NG Tunneling
 
-![Supports aarch64 Architecture][aarch64-shield] ![Supports amd64 Architecture][amd64-shield] ![Supports armhf Architecture][armhf-shield] ![Supports armv7 Architecture][armv7-shield] ![Supports i386 Architecture][i386-shield]
+![Supports aarch64 Architecture][aarch64-shield] ![Supports amd64 Architecture][amd64-shield]
 
+Connecte Home Assistant au VPN Home-NG via un tunnel WireGuard.
 
+## Fonctionnement
 
-Create Tunnel
-
-## About
-
-About other
+Au démarrage, l'application génère une paire de clés WireGuard (la première fois seulement), envoie la clé publique à l'API Home-NG et reçoit la configuration du tunnel. La clé privée ne quitte jamais votre machine.
 
 ## Installation
 
-1. Navigate in your Home Assistant frontend to **Settings** -> **Add-ons** -> **Add-on Store** and add this URL as an additional repository: `https://github.com/Dylan-Infogenius/tunnel-home-NG`
-2. Refresh your browser.
-3. Find the "homeng_tunnel" add-on and click the "INSTALL" button.
-4. Configure the add-on and click on "START".
+1. Dans Home Assistant, ouvrez **Paramètres** -> **Applications** (**Modules complémentaires** avant la version 2026.2), puis la boutique, et ajoutez ce dépôt : `https://github.com/Dylan-Infogenius/tunnel-home-NG`
+2. Actualisez la page.
+3. Installez « Home-NG Tunneling ».
+4. Renseignez votre API key dans l'onglet **Configuration**, puis démarrez l'application.
 
 ## Configuration
 
-_Example configuration_:
-
 ```yaml
-
-
+api_key: "votre-api-key"
 ```
+
+| Option | Description |
+| --- | --- |
+| `api_key` | Clé fournie par Home-NG (obligatoire). |
+
+## Dépannage
+
+En cas d'échec, l'application réessaie toutes les 30 secondes jusqu'à réussir. Consultez son journal :
+
+- **API key refusée** : vérifiez la valeur de `api_key`.
+- **Pas de réponse du serveur VPN** : la clé publique affichée dans le journal n'est peut-être pas encore autorisée sur le serveur, ou le port UDP est bloqué.
 
 [aarch64-shield]: https://img.shields.io/badge/aarch64-yes-green.svg
 [amd64-shield]: https://img.shields.io/badge/amd64-yes-green.svg
-[armhf-shield]: https://img.shields.io/badge/armhf-yes-green.svg
-[armv7-shield]: https://img.shields.io/badge/armv7-yes-green.svg
-[i386-shield]: https://img.shields.io/badge/i386-yes-green.svg
-[version]: https://img.shields.io/badge/version-v5.2.0-blue.svg
