@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 # Enregistre la clé publique du client auprès de l'API et sauvegarde la
-# configuration du tunnel dans /data/data.json.
+# configuration du tunnel dans /data/data.json. Fait une seule tentative :
+# c'est run.sh qui recommence jusqu'à réussir.
+#
+# Codes de sortie :
+#   0 : configuration reçue
+#   1 : échec, à réessayer
+#   2 : échec, à réessayer, mais la dernière configuration est utilisable
+#   3 : API key absente, inutile de réessayer
 
 # Les fichiers créés ici ne doivent être lisibles que par root
 umask 077
@@ -28,17 +35,15 @@ valid_config() {
 # API injoignable : on repart de la dernière configuration connue
 use_saved_config() {
     if valid_config "$DATA_FILE"; then
-        log "Utilisation de la dernière configuration enregistrée."
-        exit 0
+        exit 2
     fi
-    log "Erreur : aucune configuration enregistrée, impossible de démarrer."
     exit 1
 }
 
 API_KEY=$(jq --raw-output '.api_key // empty' "$CONFIG_PATH")
 if [ -z "$API_KEY" ]; then
     log "Erreur : Une API key est requise pour communiquer avec l'API."
-    exit 1
+    exit 3
 fi
 
 if [ ! -s "$PRIVATE_KEY_FILE" ]; then
@@ -57,7 +62,6 @@ log "Clé publique du client : $CLIENT_PUBLIC_KEY"
 log "Envoi de la clé publique au serveur..."
 if ! HTTP_CODE=$(curl -sS -o "$RESPONSE_FILE" -w '%{http_code}' \
     --connect-timeout 10 --max-time 20 \
-    --retry 3 --retry-delay 5 --retry-all-errors \
     -X POST "$API_URL" \
     -H "Authorization: Bearer $API_KEY" \
     -H "Content-Type: application/json" \

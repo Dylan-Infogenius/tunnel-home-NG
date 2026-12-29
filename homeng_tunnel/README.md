@@ -27,7 +27,7 @@ api_key: "votre-api-key"
 
 ## Dépannage
 
-Consultez le journal de l'application :
+En cas d'échec, l'application réessaie toutes les 30 secondes jusqu'à réussir. Consultez son journal :
 
 - **API key refusée** : vérifiez la valeur de `api_key`.
 - **Pas de réponse du serveur VPN** : la clé publique affichée dans le journal n'est peut-être pas encore autorisée sur le serveur, ou le port UDP est bloqué.
