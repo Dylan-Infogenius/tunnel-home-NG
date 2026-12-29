@@ -1,46 +1,30 @@
 #!/usr/bin/env bash
 
-INSTALL_FLAG="/data/installed"
-rm -rf $INSTALL_FLAG
+umask 077
 
-# Vérifier si le hook d'installation doit être exécuté
-if [ ! -f "$INSTALL_FLAG" ]; then
-    echo "$(date +%d/%m/%y\ %H:%M:%S) Exécution du script d'installation..."
-    /install.sh
-    if [ $? -eq 0 ]; then
-        touch "$INSTALL_FLAG"
-    else
-        echo "$(date +%d/%m/%y\ %H:%M:%S) Erreur lors de l'installation. Arrêt de l'add-on."
-        exit 1
-    fi
-fi
+INTERFACE=wg0
+WG_CONFIG="/etc/wireguard/$INTERFACE.conf"
+PRIVATE_KEY_FILE=/data/client_private.key
+PUBLIC_KEY_FILE=/data/client_public.key
+DATA_FILE=/data/data.json
 
-echo "$(date +%d/%m/%y\ %H:%M:%S) Démarrage de l'add-on..."
+log() { echo "$(date '+%d/%m/%y %H:%M:%S') $*"; }
 
-CONFIG_PATH=/data/options.json
-
-# Chemin des fichiers persistants
-PRIVATE_KEY_FILE="/data/client_private.key"
-SERVER_PUBLIC_KEY_FILE="/data/server_public.key"
-DATA_FILE="/data/data.json"
-
-# Vérifier si l'installation a été effectuée
-if [ ! -f "$PRIVATE_KEY_FILE" ] || [ ! -f "$SERVER_PUBLIC_KEY_FILE" ]; then
-    echo "$(date +%d/%m/%y\ %H:%M:%S) Erreur : L'installation n'a pas été correctement effectuée. Exécutez à nouveau l'installation."
+log "Récupération de la configuration..."
+if ! /install.sh; then
+    log "Erreur lors de la configuration. Arrêt de l'application."
     exit 1
 fi
 
-# Charger les informations nécessaires
-CLIENT_PRIVATE_KEY=$(cat "$PRIVATE_KEY_FILE")
-SERVER_PUBLIC_KEY=$(cat "$SERVER_PUBLIC_KEY_FILE")
+SERVER_PUBLIC_KEY=$(jq --raw-output '.server_public_key' "$DATA_FILE")
 ENDPOINT=$(jq --raw-output '.endpoint' "$DATA_FILE")
 NETWORK=$(jq --raw-output '.network' "$DATA_FILE")
 CLIENT_IP=$(jq --raw-output '.client_ip' "$DATA_FILE")
 
-# Créer la configuration WireGuard
-cat <<EOF > /etc/wireguard/wg0.conf
+mkdir -p /etc/wireguard
+cat <<EOF > "$WG_CONFIG"
 [Interface]
-PrivateKey = $CLIENT_PRIVATE_KEY
+PrivateKey = $(cat "$PRIVATE_KEY_FILE")
 Address = $CLIENT_IP/30
 
 [Peer]
@@ -50,6 +34,47 @@ AllowedIPs = $NETWORK
 PersistentKeepalive = 25
 EOF
 
-# Démarrer WireGuard
-wg-quick up wg0
-tail -f /dev/null
+# L'interface vit dans le réseau de l'hôte : elle survit à un arrêt brutal du
+# conteneur. On ne supprime que la nôtre, reconnue à sa clé publique.
+if ip link show "$INTERFACE" > /dev/null 2>&1; then
+    if [ "$(wg show "$INTERFACE" public-key 2> /dev/null)" != "$(cat "$PUBLIC_KEY_FILE")" ]; then
+        log "Erreur : une autre interface $INTERFACE existe déjà sur l'hôte."
+        log "Si l'application vient d'être réinstallée, redémarrez l'hôte."
+        exit 1
+    fi
+    log "Suppression de l'ancienne interface $INTERFACE..."
+    ip link delete dev "$INTERFACE"
+fi
+
+stop() {
+    log "Arrêt du tunnel..."
+    wg-quick down "$INTERFACE"
+    exit 0
+}
+trap stop TERM INT
+
+log "Démarrage du tunnel..."
+if ! wg-quick up "$INTERFACE"; then
+    log "Erreur : impossible de démarrer le tunnel."
+    exit 1
+fi
+
+# Surveiller la connexion. WireGuard renouvelle son handshake toutes les deux
+# minutes environ : au-delà de trois minutes, le tunnel est coupé.
+STATE=""
+while true; do
+    sleep 15 &
+    wait $!
+
+    HANDSHAKE=$(wg show "$INTERFACE" latest-handshakes | cut -f2)
+    if [ $(($(date +%s) - ${HANDSHAKE:-0})) -lt 180 ]; then
+        [ "$STATE" = up ] || log "Tunnel connecté."
+        STATE=up
+    else
+        [ "$STATE" = down ] || log "Pas de réponse du serveur VPN $ENDPOINT, nouvelles tentatives en cours..."
+        STATE=down
+        # WireGuard ne résout le nom DNS qu'une fois : le refaire au cas où
+        # l'adresse IP du serveur aurait changé.
+        wg set "$INTERFACE" peer "$SERVER_PUBLIC_KEY" endpoint "$ENDPOINT" 2> /dev/null
+    fi
+done

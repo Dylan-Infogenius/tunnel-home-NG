@@ -4,10 +4,10 @@ This repository contains add-ons for Home Assistant. Feel free to install and us
 
 ## Installation
 
-Navigate in your Home Assistant frontend to **Settings** -> **Add-ons** -> **Add-on Store** and add this URL as an additional repository:
+Navigate in your Home Assistant frontend to **Settings** -> **Apps** -> **Install app** (**Add-ons** before 2026.2) and add this URL as an additional repository:
 ```txt
 https://github.com/Dylan-Infogenius/tunnel-home-NG
 ```
 
 ## Add-ons in this repository
- - **[homeng_tunnel](/homeng_tunnel/README.md)**: Create snapshots and store them on a Samba share.
+ - **[homeng_tunnel](/homeng_tunnel/README.md)**: Connects Home Assistant to the Home-NG VPN through a WireGuard tunnel.
